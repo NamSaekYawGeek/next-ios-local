@@ -63,7 +63,7 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = 0.10.0
           test "$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP/Info.plist")" = true
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP/Info.plist")" = true
-          lipo -verify_arch arm64 "$APP/NextPrototype"
+          lipo "$APP/NextPrototype" -verify_arch arm64
           test -f "$APP/default.metallib"
       - uses: actions/upload-artifact@v4
         with:
