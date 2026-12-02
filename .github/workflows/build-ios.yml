@@ -2,7 +2,7 @@ name: Build iOS prototype from source ZIP
 on:
   push:
     branches: [main]
-    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip]
+    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip, Next-iOS-v07-Source.zip]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and extract source
         run: |
-          if [ -f Next-iOS-v06-Source.zip ]; then
+          if [ -f Next-iOS-v07-Source.zip ]; then
+            archive=Next-iOS-v07-Source.zip
+            echo 'b57e64651b425c7f3d03a51366750cbceb875607ef3d17f176ea08965d2e7848  Next-iOS-v07-Source.zip' | shasum -a 256 -c -
+          elif [ -f Next-iOS-v06-Source.zip ]; then
             archive=Next-iOS-v06-Source.zip
             echo '065596648da04ea62f889c5cfe928d9d584abd2f62a11430b2ead4943b833796  Next-iOS-v06-Source.zip' | shasum -a 256 -c -
           elif [ -f Next-iOS-v05-Source.zip ]; then
