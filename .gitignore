@@ -1,0 +1,7 @@
+.DS_Store
+build-unsigned/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.apk
