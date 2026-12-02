@@ -1,11 +1,9 @@
-# Next Local — iOS prototype v0.4
+# Next Local — v0.10.0 release candidate
 
-Unofficial, independently implemented local video player for iOS 18+. No online service connection, original APK, proprietary credentials or anime streams. Includes an experimental MIT-licensed Anime4K Metal implementation in the complete source archive.
+Independent experimental iOS 18+ video player. Not an official Xifan client. No original APK, proprietary credentials or bundled anime streams. Authorized remote playback uses an independent server contract; the original backend is not connected.
 
-## Build status
+## First pre-release
 
-The native model, playback gestures and packaging script have been committed. The rest of the project must be supplied as the exact `Next-iOS-PublicSource.zip` archive at the repository root. Uploading that file to main triggers the macOS build workflow, which verifies the archive SHA-256, extracts it, runs Swift logic tests, builds for arm64 and verifies the unsigned IPA. See the Actions tab for status and build artifacts. The iOS SDK build and real-device tests have not yet been completed.
+Development is frozen at v0.10.0. The complete source is the exact `Next-iOS-v10-Source.zip` archive (SHA-256 `52ab63bb4c17afcb39b05470aaa37e51becfdf2dac49deb591b4e446943b5c2e`). Upload it at the repository root to trigger the macOS build. CI verifies the source, runs seven Swift logic tests, builds and checks an unsigned arm64 IPA with the Files sharing flags enabled. If CI succeeds, the release job publishes v0.10.0 as a pre-release with the unsigned IPA, source archive and SHA256SUMS.txt. No release is yet verified; physical-device testing is still pending. Sign the IPA before installation.
 
-Archive SHA-256: `24a50fc648a9c881f26e55dbed15db6166b646e773911da01e2b891c76cdb32c`.
-
-The IPA must be signed before installation. Use only media you own or are authorized to play.
+Features: native player, scrolling danmaku, basic SRT/ASS, experimental Anime4K Metal (upstream MIT attribution included in archive), optional authorized-server session, and direct MP4/MOV/M4V background downloads accessible via Files. HLS offline downloads and subsequent features are deferred. Use media you own or are authorized to play/download.
