@@ -2,7 +2,7 @@ name: Build iOS prototype from source ZIP
 on:
   push:
     branches: [main]
-    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip, Next-iOS-v07-Source.zip, Next-iOS-v08-Source.zip, Next-iOS-v09-Source.zip, Next-iOS-v10-Source.zip]
+    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip, Next-iOS-v07-Source.zip, Next-iOS-v08-Source.zip, Next-iOS-v09-Source.zip, Next-iOS-v10-Source.zip, Next-iOS-v11-Source.zip]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and extract source
         run: |
-          if [ -f Next-iOS-v10-Source.zip ]; then
+          if [ -f Next-iOS-v11-Source.zip ]; then
+            archive=Next-iOS-v11-Source.zip
+            echo 'ca02629d900f0205a184e768cc6e02b987d57b3ba1ae88295bd6008fb348cd09  Next-iOS-v11-Source.zip' | shasum -a 256 -c -
+          elif [ -f Next-iOS-v10-Source.zip ]; then
             archive=Next-iOS-v10-Source.zip
             echo '52ab63bb4c17afcb39b05470aaa37e51becfdf2dac49deb591b4e446943b5c2e  Next-iOS-v10-Source.zip' | shasum -a 256 -c -
           elif [ -f Next-iOS-v09-Source.zip ]; then
@@ -78,7 +81,7 @@ jobs:
           unzip -q "$IPA" -d "$RUNNER_TEMP/ipa-check"
           APP="$RUNNER_TEMP/ipa-check/Payload/NextPrototype.app"
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
-          if [ -f Next-iOS-v10-Source.zip ]; then
+          if [ -f Next-iOS-v10-Source.zip ] || [ -f Next-iOS-v11-Source.zip ]; then
             test "$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP/Info.plist")" = true
             test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP/Info.plist")" = true
           fi
