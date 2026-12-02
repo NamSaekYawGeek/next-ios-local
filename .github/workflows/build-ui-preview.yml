@@ -1,0 +1,78 @@
+name: Build v0.10.1 UI preview
+on:
+  push:
+    branches: [main]
+    paths: [Next-iOS-v10.1-UI-Source.zip]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: next-ios-ui-v0.10.1
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract source
+        run: |
+          echo 'eec7115f1ecf5ea7035da9a967da9233743f72933da3fe2acd3f2741a9d9852c  Next-iOS-v10.1-UI-Source.zip' | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/next-source"
+          unzip -q Next-iOS-v10.1-UI-Source.zip -d "$RUNNER_TEMP/next-source"
+      - name: Check SDK and pure Swift tests
+        run: |
+          xcodebuild -version
+          cd "$RUNNER_TEMP/next-source"
+          swiftc Core/Models.swift Tests/ModelCheck.swift -o "$RUNNER_TEMP/model-check"
+          "$RUNNER_TEMP/model-check"
+          swiftc Core/Subtitles.swift Tests/SubtitleCheck.swift -o "$RUNNER_TEMP/subtitle-check"
+          "$RUNNER_TEMP/subtitle-check"
+          if [ -f Tests/CatalogCheck.swift ]; then
+            swiftc Core/Models.swift Core/CatalogService.swift Tests/CatalogCheck.swift -o "$RUNNER_TEMP/catalog-check"
+            "$RUNNER_TEMP/catalog-check"
+          fi
+          if [ -f Tests/AuthorizedCheck.swift ]; then
+            swiftc Core/Models.swift Core/CatalogService.swift Core/AuthorizedService.swift Tests/AuthorizedCheck.swift -o "$RUNNER_TEMP/auth-check"
+            "$RUNNER_TEMP/auth-check"
+          fi
+          if [ -f Tests/SessionCheck.swift ]; then
+            swiftc Core/Models.swift Core/CatalogService.swift Core/AuthorizedService.swift Tests/SessionCheck.swift -o "$RUNNER_TEMP/session-check"
+            "$RUNNER_TEMP/session-check"
+          fi
+          if [ -f Tests/PlaybackRouteCheck.swift ]; then
+            swiftc Core/Models.swift Core/CatalogService.swift Core/AuthorizedService.swift Tests/PlaybackRouteCheck.swift -o "$RUNNER_TEMP/route-check"
+            "$RUNNER_TEMP/route-check"
+          fi
+          if [ -f Tests/OfflineCheck.swift ]; then
+            swiftc Core/OfflineFiles.swift Tests/OfflineCheck.swift -o "$RUNNER_TEMP/offline-check"
+            "$RUNNER_TEMP/offline-check"
+          fi
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          bash "$RUNNER_TEMP/next-source/Scripts/build-unsigned-ipa.sh" "$RUNNER_TEMP/next-ipa" 2>&1 | tee "$RUNNER_TEMP/xcode-build.log"
+      - name: Verify package
+        run: |
+          IPA="$RUNNER_TEMP/next-ipa/NextPrototype-unsigned.ipa"
+          unzip -t "$IPA"
+          mkdir -p "$RUNNER_TEMP/ipa-check"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa-check"
+          APP="$RUNNER_TEMP/ipa-check/Payload/NextPrototype.app"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = 0.10.1
+          test "$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP/Info.plist")" = true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP/Info.plist")" = true
+          lipo "$APP/NextPrototype" -verify_arch arm64
+          test -f "$APP/default.metallib"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextPrototype-v0.10.1-UI-unsigned
+          path: ${{ runner.temp }}/next-ipa/NextPrototype-unsigned.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Xcode-build-log
+          path: ${{ runner.temp }}/xcode-build.log
+          if-no-files-found: ignore
