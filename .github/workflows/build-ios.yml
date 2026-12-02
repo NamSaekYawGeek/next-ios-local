@@ -2,7 +2,7 @@ name: Build iOS prototype from source ZIP
 on:
   push:
     branches: [main]
-    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip, Next-iOS-v07-Source.zip, Next-iOS-v08-Source.zip, Next-iOS-v09-Source.zip]
+    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip, Next-iOS-v07-Source.zip, Next-iOS-v08-Source.zip, Next-iOS-v09-Source.zip, Next-iOS-v10-Source.zip]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and extract source
         run: |
-          if [ -f Next-iOS-v09-Source.zip ]; then
+          if [ -f Next-iOS-v10-Source.zip ]; then
+            archive=Next-iOS-v10-Source.zip
+            echo '52ab63bb4c17afcb39b05470aaa37e51becfdf2dac49deb591b4e446943b5c2e  Next-iOS-v10-Source.zip' | shasum -a 256 -c -
+          elif [ -f Next-iOS-v09-Source.zip ]; then
             archive=Next-iOS-v09-Source.zip
             echo 'c7cf1a4b782f77277e1b189f68abb833c2eb5a6d0fad8ef73c328c37f8bcbaa6  Next-iOS-v09-Source.zip' | shasum -a 256 -c -
           elif [ -f Next-iOS-v08-Source.zip ]; then
@@ -59,6 +62,10 @@ jobs:
             swiftc Core/Models.swift Core/CatalogService.swift Core/AuthorizedService.swift Tests/PlaybackRouteCheck.swift -o "$RUNNER_TEMP/route-check"
             "$RUNNER_TEMP/route-check"
           fi
+          if [ -f Tests/OfflineCheck.swift ]; then
+            swiftc Core/OfflineFiles.swift Tests/OfflineCheck.swift -o "$RUNNER_TEMP/offline-check"
+            "$RUNNER_TEMP/offline-check"
+          fi
       - name: Build unsigned IPA
         run: |
           set -o pipefail
@@ -71,6 +78,10 @@ jobs:
           unzip -q "$IPA" -d "$RUNNER_TEMP/ipa-check"
           APP="$RUNNER_TEMP/ipa-check/Payload/NextPrototype.app"
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+          if [ -f Next-iOS-v10-Source.zip ]; then
+            test "$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP/Info.plist")" = true
+            test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP/Info.plist")" = true
+          fi
           lipo -verify_arch arm64 "$APP/NextPrototype"
           test -f "$APP/default.metallib"
       - uses: actions/upload-artifact@v4
