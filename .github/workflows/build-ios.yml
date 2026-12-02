@@ -2,7 +2,7 @@ name: Build iOS prototype from source ZIP
 on:
   push:
     branches: [main]
-    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip]
+    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and extract source
         run: |
-          if [ -f Next-iOS-v05-Source.zip ]; then
+          if [ -f Next-iOS-v06-Source.zip ]; then
+            archive=Next-iOS-v06-Source.zip
+            echo '065596648da04ea62f889c5cfe928d9d584abd2f62a11430b2ead4943b833796  Next-iOS-v06-Source.zip' | shasum -a 256 -c -
+          elif [ -f Next-iOS-v05-Source.zip ]; then
             archive=Next-iOS-v05-Source.zip
             echo '85eeacd46f48999967f27f6713c3dfd4bf09bd6a205cbc2e1bf2767229147593  Next-iOS-v05-Source.zip' | shasum -a 256 -c -
           else
@@ -34,6 +37,10 @@ jobs:
           if [ -f Tests/CatalogCheck.swift ]; then
             swiftc Core/Models.swift Core/CatalogService.swift Tests/CatalogCheck.swift -o "$RUNNER_TEMP/catalog-check"
             "$RUNNER_TEMP/catalog-check"
+          fi
+          if [ -f Tests/AuthorizedCheck.swift ]; then
+            swiftc Core/Models.swift Core/CatalogService.swift Core/AuthorizedService.swift Tests/AuthorizedCheck.swift -o "$RUNNER_TEMP/auth-check"
+            "$RUNNER_TEMP/auth-check"
           fi
       - name: Build unsigned IPA
         run: |
