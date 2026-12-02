@@ -1,11 +1,14 @@
-name: Build iOS prototype from source ZIP
+name: Build and release v0.10.0
 on:
   push:
     branches: [main]
-    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip, Next-iOS-v06-Source.zip, Next-iOS-v07-Source.zip, Next-iOS-v08-Source.zip, Next-iOS-v09-Source.zip, Next-iOS-v10-Source.zip, Next-iOS-v11-Source.zip]
+    paths: [Next-iOS-v10-Source.zip]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: next-ios-release-v0.10.0
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: macos-15
@@ -14,33 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and extract source
         run: |
-          if [ -f Next-iOS-v11-Source.zip ]; then
-            archive=Next-iOS-v11-Source.zip
-            echo 'ca02629d900f0205a184e768cc6e02b987d57b3ba1ae88295bd6008fb348cd09  Next-iOS-v11-Source.zip' | shasum -a 256 -c -
-          elif [ -f Next-iOS-v10-Source.zip ]; then
-            archive=Next-iOS-v10-Source.zip
-            echo '52ab63bb4c17afcb39b05470aaa37e51becfdf2dac49deb591b4e446943b5c2e  Next-iOS-v10-Source.zip' | shasum -a 256 -c -
-          elif [ -f Next-iOS-v09-Source.zip ]; then
-            archive=Next-iOS-v09-Source.zip
-            echo 'c7cf1a4b782f77277e1b189f68abb833c2eb5a6d0fad8ef73c328c37f8bcbaa6  Next-iOS-v09-Source.zip' | shasum -a 256 -c -
-          elif [ -f Next-iOS-v08-Source.zip ]; then
-            archive=Next-iOS-v08-Source.zip
-            echo '6914262115388748de2caa7442842b24c24c1329c9d9d4e01fc38bde19ca5640  Next-iOS-v08-Source.zip' | shasum -a 256 -c -
-          elif [ -f Next-iOS-v07-Source.zip ]; then
-            archive=Next-iOS-v07-Source.zip
-            echo 'b57e64651b425c7f3d03a51366750cbceb875607ef3d17f176ea08965d2e7848  Next-iOS-v07-Source.zip' | shasum -a 256 -c -
-          elif [ -f Next-iOS-v06-Source.zip ]; then
-            archive=Next-iOS-v06-Source.zip
-            echo '065596648da04ea62f889c5cfe928d9d584abd2f62a11430b2ead4943b833796  Next-iOS-v06-Source.zip' | shasum -a 256 -c -
-          elif [ -f Next-iOS-v05-Source.zip ]; then
-            archive=Next-iOS-v05-Source.zip
-            echo '85eeacd46f48999967f27f6713c3dfd4bf09bd6a205cbc2e1bf2767229147593  Next-iOS-v05-Source.zip' | shasum -a 256 -c -
-          else
-            archive=Next-iOS-PublicSource.zip
-            echo '24a50fc648a9c881f26e55dbed15db6166b646e773911da01e2b891c76cdb32c  Next-iOS-PublicSource.zip' | shasum -a 256 -c -
-          fi
+          echo '52ab63bb4c17afcb39b05470aaa37e51becfdf2dac49deb591b4e446943b5c2e  Next-iOS-v10-Source.zip' | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/next-source"
-          unzip -q "$archive" -d "$RUNNER_TEMP/next-source"
+          unzip -q Next-iOS-v10-Source.zip -d "$RUNNER_TEMP/next-source"
       - name: Check SDK and pure Swift tests
         run: |
           xcodebuild -version
@@ -81,10 +60,9 @@ jobs:
           unzip -q "$IPA" -d "$RUNNER_TEMP/ipa-check"
           APP="$RUNNER_TEMP/ipa-check/Payload/NextPrototype.app"
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
-          if [ -f Next-iOS-v10-Source.zip ] || [ -f Next-iOS-v11-Source.zip ]; then
-            test "$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP/Info.plist")" = true
-            test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP/Info.plist")" = true
-          fi
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = 0.10.0
+          test "$(/usr/libexec/PlistBuddy -c 'Print :UIFileSharingEnabled' "$APP/Info.plist")" = true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSSupportsOpeningDocumentsInPlace' "$APP/Info.plist")" = true
           lipo -verify_arch arm64 "$APP/NextPrototype"
           test -f "$APP/default.metallib"
       - uses: actions/upload-artifact@v4
@@ -98,3 +76,41 @@ jobs:
           name: Xcode-build-log
           path: ${{ runner.temp }}/xcode-build.log
           if-no-files-found: ignore
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NextPrototype-unsigned
+          path: release-assets
+      - name: Publish verified pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo '52ab63bb4c17afcb39b05470aaa37e51becfdf2dac49deb591b4e446943b5c2e  Next-iOS-v10-Source.zip' | sha256sum -c -
+          test -s release-assets/NextPrototype-unsigned.ipa
+          unzip -t release-assets/NextPrototype-unsigned.ipa
+          if gh release view v0.10.0 >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite it.'
+            exit 1
+          fi
+          mv release-assets/NextPrototype-unsigned.ipa release-assets/Next-Local-v0.10.0-unsigned.ipa
+          sha256sum release-assets/Next-Local-v0.10.0-unsigned.ipa Next-iOS-v10-Source.zip > SHA256SUMS.txt
+          cat > release-notes.md <<'EOF'
+          ## Next Local v0.10.0 — first experimental pre-release
+
+          Independent iOS 18+ player prototype, not an official Xifan client.
+          - Local and authorized HTTPS playback, scrolling danmaku, basic SRT/ASS, experimental Anime4K Metal enhancement.
+          - Authorized-server session and catalogue interfaces, playback routes and bounded recovery.
+          - Direct MP4/MOV/M4V background downloads and Documents access through Files.
+          - No official backend, bundled anime streams, or HLS offline downloads.
+          - The arm64 IPA is unsigned; sign with your own sideloading tool before installation.
+          - CI compilation and package checks passed for this artifact; physical-device behavior and GPU performance have not been verified.
+          EOF
+          gh release create v0.10.0 release-assets/Next-Local-v0.10.0-unsigned.ipa Next-iOS-v10-Source.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Next Local v0.10.0" --prerelease --notes-file release-notes.md
