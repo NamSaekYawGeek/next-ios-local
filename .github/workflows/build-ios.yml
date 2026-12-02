@@ -2,7 +2,7 @@ name: Build iOS prototype from source ZIP
 on:
   push:
     branches: [main]
-    paths: [Next-iOS-PublicSource.zip]
+    paths: [Next-iOS-PublicSource.zip, Next-iOS-v05-Source.zip]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,9 +14,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify and extract source
         run: |
-          echo '24a50fc648a9c881f26e55dbed15db6166b646e773911da01e2b891c76cdb32c  Next-iOS-PublicSource.zip' | shasum -a 256 -c -
+          if [ -f Next-iOS-v05-Source.zip ]; then
+            archive=Next-iOS-v05-Source.zip
+            echo '85eeacd46f48999967f27f6713c3dfd4bf09bd6a205cbc2e1bf2767229147593  Next-iOS-v05-Source.zip' | shasum -a 256 -c -
+          else
+            archive=Next-iOS-PublicSource.zip
+            echo '24a50fc648a9c881f26e55dbed15db6166b646e773911da01e2b891c76cdb32c  Next-iOS-PublicSource.zip' | shasum -a 256 -c -
+          fi
           mkdir -p "$RUNNER_TEMP/next-source"
-          unzip -q Next-iOS-PublicSource.zip -d "$RUNNER_TEMP/next-source"
+          unzip -q "$archive" -d "$RUNNER_TEMP/next-source"
       - name: Check SDK and pure Swift tests
         run: |
           xcodebuild -version
@@ -25,6 +31,10 @@ jobs:
           "$RUNNER_TEMP/model-check"
           swiftc Core/Subtitles.swift Tests/SubtitleCheck.swift -o "$RUNNER_TEMP/subtitle-check"
           "$RUNNER_TEMP/subtitle-check"
+          if [ -f Tests/CatalogCheck.swift ]; then
+            swiftc Core/Models.swift Core/CatalogService.swift Tests/CatalogCheck.swift -o "$RUNNER_TEMP/catalog-check"
+            "$RUNNER_TEMP/catalog-check"
+          fi
       - name: Build unsigned IPA
         run: |
           set -o pipefail
